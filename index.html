@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Betnacional — Agenda de Testes de Mídia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Open Sans', Arial, sans-serif; background: #F1F2F6; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F0F0F2; }
+    ::-webkit-scrollbar-thumb { background: #BFBFBF; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js" crossorigin="anonymous"></script>
+
+  <!-- Constants, scorecard data, backlog, helpers (pure JS) -->
+  <script>
+
+// ── PALETA FLUTTER BRAZIL 2025 ──────────────────────────────────────────
+const C = {
+  navy:   "#0A112E", navy2:  "#15205B", blue:   "#0285FF",
+  orange: "#F26B43", green:  "#61D27E", yellow: "#F7CC4B",
+  magenta:"#D4215D", purple: "#895BFF", lblue:  "#C5E8FF",
+  gray:   "#88888C", grayL:  "#F7F7F7", grayM:  "#BFBFBF",
+  border: "#E4E5EA", text:   "#1E1E2E", textD:  "#5C5C6E",
+};
+
+// ── CONSTANTES DO FRAMEWORK ──────────────────────────────────────────────
+const TIPOS = ["Tipo 1 — Canal / Veículo","Tipo 2 — Formato","Tipo 3 — Audiência / Segmentação","Tipo 4 — Mensagem / Claim","Tipo 5 — CRM / Lifecycle"];
+const FUNIL = ["Awareness","Consideração","Preferência","Conversão"];
+const DISCIPLINAS = ["Mídia Paga","Criativo-Mensagem","Patrocínios","Influenciadores","CRM-Lifecycle","SEO-Orgânico"];
+const MARCAS = ["Betnacional","Betfair","Ambas"];
+const KPIS_L1_PERF = ["Investment (Budget)","FTD","SU","CvRT — FTD/SU","CPA FTD","M2Payback","ARPU (FTD)","Tier Customer (FTD)"];
+const KPIS_L1_BRAND = ["TOM","Spont AW","Consideration","Preference","Market Share"];
+const METODOLOGIAS = ["Brand Lift (plataforma)","BHT quinzenal","Geo-split","A/B de plataforma","Pesquisa ad hoc","Atribuição de plataforma","Outro"];
+const STATUS_OPTS = ["Pendente","Em Avaliação","Revisado pela Área","Aprovado","Em Execução","Concluído","Descartado"];
+const TIER_OPTS = ["P1","P2","P3","Descartar"];
+const STATUS_HIP = ["Aguardando","Confirmada","Refutada","Inconclusiva"];
+const GATES = [
+  "O veículo/canal é compatível com o KPI L1 declarado?",
+  "O investimento será alocado em regiões/públicos prioritários?",
+  "A metodologia garante isolamento de variáveis?",
+  "O volume/investimento suporta significância estatística válida?",
+  "O teste integra campanha de ciclo ativa?",
+  "O custo de mensuração está incluído no orçamento do teste?",
+];
+
+// ── DIMENSÕES DO SCORECARD ───────────────────────────────────────────────
+// Pesos: alcance 18 + compatKpi 18 + isolamento 11 + mensuracao 16 + volume 10 + kantarFit 12 + editorial 10 + eficiencia 4 + convivencia 1 = 100
+const SCORECARD_DIMS = [
+  { key:"alcance",       label:"Alcance Qualificado",              peso:18, desc:"% sobreposição estimada com target Betnacional (H18-45 apostadores/futebol). Dados declarados pelo veículo; triangulação com fontes independentes quando disponível." },
+  { key:"compatKpi",     label:"Compatibilidade Veículo × KPI L1", peso:18, desc:"O canal tem mecanismo nativo de mensuração do KPI L1 declarado? Brand Lift nativo = nota máxima. Ausência de metodologia = penalização severa." },
+  { key:"isolamento",    label:"Isolamento de Variável",            peso:11, desc:"Capacidade de controlar variáveis para atribuir resultado ao canal/formato testado. Geo-split ou grupo controle = nota alta. Múltiplos formatos simultâneos = penalização." },
+  { key:"mensuracao",    label:"Metodologia de Mensuração",         peso:16, desc:"Robustez e adequação da metodologia ao KPI L1. Brand Lift bonificado = 9–10. Pesquisa ad hoc prevista = 7–8. Ausência total de mensuração = gate bloqueante." },
+  { key:"volume",        label:"Volume / Significância",            peso:10, desc:"O investimento e volume de impressões suportam significância estatística para o Brand Lift ou análise de conversão? Calculado com base no piso mínimo por metodologia." },
+  { key:"kantarFit",     label:"Elegibilidade Ciclo Kantar",        peso:12, desc:"Para testes com KPI L1 de marca (Consideration, Preference, TOM, Ad Recall, Favorabilidade): o veículo entrega ≥30% de alcance no target E ≥10M de impressões a cada 4 semanas? Esses são os pisos mínimos para integração ao ciclo de Brand Lift Kantar da Betnacional. Ambos os critérios atendidos = 10. Apenas um = 5. Nenhum = 2. KPI L1 de performance (FTD, CPA, SU): campo não se aplica — nota 7 (neutro). ⚠ Ponto de atenção: veículos abaixo dos pisos só geram aprendizado isolado, não integram o ciclo Kantar — registrar como limitação metodológica." },
+  { key:"editorial",     label:"Contexto Editorial",                peso:10, desc:"Qualidade e afinidade do ambiente editorial com o produto Betnacional. Live sports ao vivo = máximo. Display genérico = baixo. Conteúdo nativo = médio-alto." },
+  { key:"eficiencia",    label:"Custo-Eficiência (CPM/CPV)",        peso:4,  desc:"CPM qualificado vs. benchmark de mercado para o formato. Penalizar quando CPM declarado supera benchmark sem justificativa de qualidade de audiência." },
+  { key:"convivencia",   label:"Protocolo Campanhas Ativas",        peso:1,  desc:"Existe risco de contaminação por campanhas ativas no mesmo período? Gate 5 ativo sem protocolo de isolamento = penalização. Brand Lift isolável = neutro." },
+];
+
+const EMPTY_SCORECARD = () =>
+  Object.fromEntries(SCORECARD_DIMS.map(d => [d.key, { nota: "", evidencia: "", flag: "" }]));
+
+const EMPTY_TEST = () => ({
+  id: crypto.randomUUID(), grupo: "__outros",
+  nome: "", marca: "Betnacional", funil: "", disciplina: "",
+  tipo: "", kpiL1: "", kpiL2: "", acaoMidia: "", magnitude: "",
+  segmento: "", janela: "", metodologia: "", criterioSucesso: "",
+  businessProblem: "", orcamento: "", custoMensuracao: "", decisor: "",
+  inicio: "", fim: "", rparcial: "", rfinal: "",
+  status: "Pendente", tier: "", score: "", statusHipotese: "Aguardando",
+  gates: ["","","","","",""],
+  scorecard: EMPTY_SCORECARD(),
+  resultadoReal: "", condicaoContexto: "", proximoTeste: "",
+  notas: "", comentarioMA: "", governanca: "", comentarioArea: "",
+});
+
+// ── HELPERS ──────────────────────────────────────────────────────────
+const fmtD = d => { if (!d) return "—"; const [y,m,day] = d.split("-"); return `${day}/${m}/${y.slice(2)}`; };
+const completude = t => {
+  const campos = ["nome","marca","funil","disciplina","tipo","kpiL1","kpiL2","acaoMidia","magnitude","segmento","janela","metodologia","criterioSucesso","businessProblem","orcamento","custoMensuracao","decisor","inicio","fim","rparcial","rfinal"];
+  const preenchidos = campos.filter(c => t[c] && t[c] !== "").length;
+  return Math.round((preenchidos / campos.length) * 100);
+};
+const completudeCor = pct => pct >= 80 ? C.green : pct >= 50 ? C.yellow : C.magenta;
+
+// ── GOVERNANÇA ────────────────────────────────────────────────────────────
+// Regra: disciplina > funil/kpiL1. Intersecções marcadas com *.
+const getGovernanca = t => {
+  const disc = t.disciplina || "";
+  const funil = t.funil || "";
+  const id = t.id || "";
+  const kpi = t.kpiL1 || "";
+
+  if (disc === "Patrocínios") return { label:"Patrocínios", intersecao: false };
+  if (disc === "Influenciadores") return { label:"Social & Creators", intersecao: false };
+
+  // Casos de intersecção explícitos decididos na revisão
+  if (id === "TEST-015b") return { label:"Brand Media / Performance", intersecao: true };
+  if (id === "TEST-022")  return { label:"Brand Media / Performance", intersecao: true };
+  if (id === "TEST-018")  return { label:"Brand Media", intersecao: true }; // GDB: Brand Media* potencial Perf
+
+  // Performance: lower funnel ou KPI L1 de conversão
+  const kpisPerf = ["FTD","SU","CvRT — FTD/SU","CPA FTD","M2Payback","ARPU (FTD)","Tier Customer (FTD)","Investment (Budget)"];
+  const isPerf = funil === "Conversão" || kpisPerf.includes(kpi);
+
+  if (isPerf) return { label:"Performance", intersecao: false };
+  return { label:"Brand Media", intersecao: false };
+};
+
+const GOVERNANCA_STYLE = {
+  "Brand Media":            { bg:"#EEE8FF", color:"#5A2FBF" },
+  "Performance":            { bg:"#E0EEFF", color:"#0053A6" },
+  "Brand Media / Performance": { bg:"#FFF4E0", color:"#8A5800" },
+  "Social & Creators":      { bg:"#E6F9EF", color:"#197A3D" },
+  "Patrocínios":            { bg:"#E0F4FF", color:"#0064A8" },
+  "Martech":                { bg:"#F0F0F2", color:"#555"    },
+};
+
+const calcScore = sc => {
+  if (!sc) return null;
+  let total = 0, pesoTotal = 0;
+  SCORECARD_DIMS.forEach(d => {
+    const nota = parseFloat(sc[d.key]?.nota);
+    if (!isNaN(nota)) { total += nota * d.peso / 10; pesoTotal += d.peso; }
+  });
+  if (pesoTotal === 0) return null;
+  return Math.round((total / pesoTotal) * 100);
+};
+
+const scoreCor = s => s >= 70 ? C.green : s >= 50 ? C.yellow : C.magenta;
+const scoreTier = s => s >= 70 ? "P1" : s >= 55 ? "P2" : s >= 40 ? "P3" : "Descartar";
+
+const FLAG_COLORS = {
+  "CONFIRMADO":          { bg:"#E6F9EF", color:"#197A3D" },
+  "HIPÓTESE":            { bg:"#FFF4E0", color:"#8A5800" },
+  "DADO AUSENTE":        { bg:"#FDEAEA", color:"#A62020" },
+  "GATE BLOQUEANTE":     { bg:"#FDEAEA", color:"#A62020" },
+};
+
+// ── STATUS CHIPS ─────────────────────────────────────────────────────────
+const statusStyle = s => {
+  const m = {
+    "Pendente":     { bg:"#F0F0F2", color:"#666" },
+    "Em Avaliação":       { bg:"#FFF4E0", color:"#8A5800" },
+    "Revisado pela Área": { bg:"#E0F4FF", color:"#0064A8" },
+    "Aprovado":     { bg:"#E0EEFF", color:"#0053A6" },
+    "Em Execução":  { bg:"#E8F5FF", color:"#0053A6" },
+    "Concluído":    { bg:"#E6F9EF", color:"#197A3D" },
+    "Descartado":   { bg:"#FDEAEA", color:"#A62020" },
+  };
+  return m[s] || { bg:"#F0F0F2", color:"#666" };
+};
+const tierStyle = t => {
+  const m = {
+    "P1":       { bg:"#E0EEFF", color:"#0053A6", border:"rgba(2,133,255,.25)" },
+    "P2":       { bg:"#EEE8FF", color:"#5A2FBF", border:"rgba(137,91,255,.25)" },
+    "P3":       { bg:"#F0F0F2", color:"#666",    border:C.border },
+    "Descartar":{ bg:"#FDEAEA", color:"#A62020", border:"rgba(212,33,93,.25)" },
+  };
+  return m[t] || { bg:"#F0F0F2", color:"#666", border:C.border };
+};
+const hipStyle = s => {
+  const m = {
+    "Confirmada":   { bg:"#E6F9EF", color:"#197A3D" },
+    "Refutada":     { bg:"#FDEAEA", color:"#A62020" },
+    "Inconclusiva": { bg:"#FFF4E0", color:"#8A5800" },
+    "Aguardando":   { bg:"#F0F0F2", color:"#666" },
+  };
+  return m[s] || { bg:"#F0F0F2", color:"#666" };
+};
+
+// ── ESTILOS GLOBAIS ───────────────────────────────────────────────────────
+const GS = {
+  wrap: { fontFamily:"'Open Sans', Arial, sans-serif", fontSize:13, color:C.text, background:"#F1F2F6", minHeight:"100vh" },
+  topbar: { background:C.navy, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 24px", height:50, position:"sticky", top:0, zIndex:100 },
+  page: { maxWidth:1400, margin:"0 auto", padding:"20px 24px 60px" },
+  card: { background:"#fff", border:`1px solid ${C.border}`, borderRadius:6, boxShadow:"0 1px 4px rgba(10,17,46,.05)" },
+  label: { fontSize:9, fontWeight:700, letterSpacing:".1em", textTransform:"uppercase", color:C.gray, display:"block", marginBottom:3 },
+  input: { width:"100%", fontSize:12, fontFamily:"inherit", border:`1.5px solid ${C.border}`, borderRadius:4, padding:"7px 9px", outline:"none", background:"#fff", color:C.text },
+  select: { width:"100%", fontSize:12, fontFamily:"inherit", border:`1.5px solid ${C.border}`, borderRadius:4, padding:"7px 9px", outline:"none", background:"#fff", color:C.text, cursor:"pointer" },
+  textarea: { width:"100%", fontSize:12, fontFamily:"inherit", border:`1.5px solid ${C.border}`, borderRadius:4, padding:"7px 9px", outline:"none", background:"#fff", color:C.text, resize:"vertical", minHeight:60 },
+  btnBlue: { background:C.blue, border:"none", borderRadius:4, color:"#fff", fontFamily:"inherit", fontSize:12, fontWeight:600, padding:"7px 14px", cursor:"pointer" },
+  btnNavy: { background:C.navy, border:"none", borderRadius:4, color:"#fff", fontFamily:"inherit", fontSize:11, fontWeight:600, padding:"5px 12px", cursor:"pointer" },
+  btnGhost: { background:"transparent", border:`1px solid ${C.border}`, borderRadius:4, color:C.textD, fontFamily:"inherit", fontSize:11, fontWeight:500, padding:"5px 12px", cursor:"pointer" },
+  btnDanger: { background:"transparent", border:"1px solid #F0BABA", borderRadius:4, color:"#A62020", fontFamily:"inherit", fontSize:11, fontWeight:500, padding:"5px 10px", cursor:"pointer" },
+  sectionTitle: { fontFamily:"'Poppins', sans-serif", fontSize:11, fontWeight:700, color:C.navy, letterSpacing:".06em", textTransform:"uppercase", borderBottom:`2px solid ${C.blue}`, paddingBottom:5, marginBottom:14 },
+  chip: (bg, color) => ({ display:"inline-flex", alignItems:"center", gap:4, fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:12, background:bg, color, whiteSpace:"nowrap" }),
+  tChip: (bg, color, border) => ({ display:"inline-block", fontSize:9.5, fontWeight:700, padding:"2px 7px", borderRadius:3, background:bg, color, border:`1px solid ${border}`, letterSpacing:".04em" }),
+  pill: (bg, color) => ({ display:"inline-block", fontSize:10, fontWeight:600, padding:"2px 8px", borderRadius:3, background:bg, color }),
+};
+
+// ── COMPONENTE FINALIZADOS ────────────────────────────────────────────────────
+
+  </script>
+
+  <!-- React components (pre-compiled, no Babel needed) -->
+  <script>
+    const { useState, useMemo, useRef } = React;
+function FinalizadosView({
+  tests,
+  onDetail,
+  onEdit
+}) {
+  const finalizados = tests.filter(t => ["Concluído", "Descartado"].includes(t.status));
+  const hipStyle2 = s => {
+    const m = {
+      "Confirmada": {
+        bg: "#E6F9EF",
+        color: "#197A3D"
+      },
+      "Refutada": {
+        bg: "#FDEAEA",
+        color: "#A62020"
+      },
+      "Inconclusiva": {
+        bg: "#FFF4E0",
+        color: "#8A5800"
+      },
+      "Aguardando": {
+        bg: "#F0F0F2",
+        color: "#666"
+      }
+    };
+    return m[s] || {
+      bg: "#F0F0F2",
+      color: "#666"
+    };
+  };
+  if (!finalizados.length) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...GS.card,
+      padding: 40,
+      textAlign: "center",
+      color: C.textD,
+      fontSize: 12.5
+    }
+  }, "Nenhum teste finalizado ainda. Os testes com status \"Concluído\" ou \"Descartado\" aparecerão aqui.");
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: C.textD,
+      background: "#F0F6FF",
+      border: `1px solid ${C.lblue}`,
+      borderRadius: 4,
+      padding: "8px 14px"
+    }
+  }, /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: C.navy
+    }
+  }, finalizados.length, " teste", finalizados.length > 1 ? "s" : "", " finalizado", finalizados.length > 1 ? "s" : ""), " — repositório de aprendizados. Clique em qualquer card para ver o readout completo."), finalizados.map(t => {
+    const hip = hipStyle2(t.statusHipotese);
+    const scoreNum = parseFloat(t.score);
+    return /*#__PURE__*/React.createElement("div", {
+      key: t.id,
+      style: {
+        ...GS.card,
+        overflow: "hidden"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        background: t.status === "Descartado" ? "#FDEAEA" : "#E6F9EF",
+        padding: "10px 18px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderBottom: `1px solid ${C.border}`
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 10
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: t.status === "Descartado" ? "#A62020" : "#197A3D"
+      }
+    }, t.status === "Descartado" ? "✕ DESCARTADO" : "✓ CONCLUÍDO"), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 12,
+        fontWeight: 700,
+        color: C.navy
+      }
+    }, t.nome), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        color: C.gray
+      }
+    }, t.id)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 8
+      }
+    }, t.statusHipotese && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 10,
+        fontWeight: 700,
+        padding: "2px 8px",
+        borderRadius: 3,
+        background: hip.bg,
+        color: hip.color
+      }
+    }, "Hipótese: ", t.statusHipotese), !isNaN(scoreNum) && t.score && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        fontWeight: 700,
+        color: scoreCor(scoreNum)
+      }
+    }, "Score: ", scoreNum), /*#__PURE__*/React.createElement("button", {
+      onClick: () => onDetail(t.id),
+      style: GS.btnNavy
+    }, "↗ Detalhe"), /*#__PURE__*/React.createElement("button", {
+      onClick: () => onEdit(t),
+      style: GS.btnGhost
+    }, "✎"))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "14px 18px",
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr 1fr",
+        gap: 16
+      }
+    }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      style: GS.label
+    }, "KPI L1 / Disciplina / Período"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: C.text,
+        lineHeight: 1.7
+      }
+    }, t.kpiL1 && /*#__PURE__*/React.createElement("span", {
+      style: {
+        ...GS.pill(KPIS_L1_BRAND.includes(t.kpiL1) ? "#EEE8FF" : "#E0EEFF", KPIS_L1_BRAND.includes(t.kpiL1) ? "#5A2FBF" : "#0053A6"),
+        marginRight: 5
+      }
+    }, t.kpiL1), t.disciplina, /*#__PURE__*/React.createElement("br", null), t.inicio && t.fim ? `${fmtD(t.inicio)} → ${fmtD(t.fim)}` : "Período não definido")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      style: GS.label
+    }, "Resultado vs. Threshold"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: C.text,
+        lineHeight: 1.6
+      }
+    }, t.resultadoReal || /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: C.gray
+      }
+    }, "Não registrado"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+      style: GS.label
+    }, "Próximo Teste Recomendado"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 12,
+        color: C.text,
+        lineHeight: 1.6
+      }
+    }, t.proximoTeste || /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: C.gray
+      }
+    }, "Não registrado")))), t.comentarioMA && /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "8px 18px 12px",
+        borderTop: `1px solid ${C.border}`
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: "#5C4A00",
+        background: "#FFFBF0",
+        border: "1px solid #F5D990",
+        borderRadius: 4,
+        padding: "8px 12px"
+      }
+    }, /*#__PURE__*/React.createElement("strong", {
+      style: {
+        fontSize: 9,
+        textTransform: "uppercase",
+        letterSpacing: ".06em",
+        color: "#8A5800",
+        display: "block",
+        marginBottom: 2
+      }
+    }, "💬 Comentários M&A"), t.comentarioMA)), t.notas && /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "0 18px 12px"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: 11,
+        color: C.textD,
+        background: "#F7F7F9",
+        border: `1px solid ${C.border}`,
+        borderRadius: 4,
+        padding: "6px 10px"
+      }
+    }, /*#__PURE__*/React.createElement("strong", {
+      style: {
+        fontSize: 9,
+        textTransform: "uppercase",
+        color: C.gray,
+        display: "block",
+        marginBottom: 2
+      }
+    }, "Notas"), t.notas)), t.status === "Concluído" && t.statusHipotese === "Aguardando" && /*#__PURE__*/React.createElement("div", {
+      style: {
+        margin: "0 18px 12px",
+        padding: "6px 10px",
+        background: "#FDEAEA",
+        border: "1px solid #F0BABA",
+        borderRadius: 4,
+        fontSize: 11,
+        color: "#A62020",
+        fontWeight: 600
+      }
+    }, "⚠ Readout pendente — edite este teste para registrar resultado vs. threshold e status da hipótese."));
+  }));
+}
+
+// ── BACKLOG INICIAL (DADOS SIMPLIFICADOS) ────────────────────────────────────
+const BACKLOG_INICIAL = [
+  {
+    id: "TEST-007",
+    grupo: "video-streaming",
+    nome: "Netflix Ads — Video 15\" + Pause Ads | H1 2026",
+    marca: "Betnacional",
+    funil: "Awareness",
+    disciplina: "Mídia Paga",
+    tipo: "Tipo 1 — Canal / Veículo",
+    kpiL1: "Consideration",
+    kpiL2: "Ad Recall, CPcV, Completion Rate",
+    acaoMidia: "Veiculação de Video Pre-roll/Mid-roll 15\" non-skippable + Pause Ads com QR Code via Netflix Ads Brasil",
+    magnitude: "A definir — threshold mínimo a ser declarado pelo gestor",
+    segmento: "H 18+, interesse em futebol, Brasil nacional",
+    janela: "1–2 meses (piloto isolado dentro de Jan–Jun 2026)",
+    metodologia: "BHT Kantar (ciclo integrado)",
+    criterioSucesso: "A definir — sugestão M&A: lift ≥ +2pp Consideration vs. baseline BHT",
+    businessProblem: "Avaliar se Netflix Ads gera lift incremental em Consideration vs. baseline BHT",
+    orcamento: "R$ 600k–900k (piloto mono-formato)",
+    custoMensuracao: "R$ 0 (Brand Lift Lucid BONIFICADO)",
+    decisor: "Leonardo Martins Silva",
+    inicio: "",
+    fim: "",
+    rparcial: "",
+    rfinal: "",
+    status: "Em Avaliação",
+    tier: "P1",
+    score: "81",
+    statusHipotese: "Aguardando",
+    gates: ["Sim", "Sim", "Parcial", "Sim", "Sim", "Sim"],
+    scorecard: EMPTY_SCORECARD(),
+    resultadoReal: "",
+    condicaoContexto: "",
+    proximoTeste: "Se Consideration confirmada: testar Pause Ads isolado",
+    notas: "Proposta recebida. CONDIÇÃO P1: definir threshold de Consideration lift",
+    comentarioMA: "[M&A] Mensuração via Kantar confirmada como elegível.",
+    governanca: "",
+    comentarioArea: ""
+  }
+];
+
+// ── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────
+function App() {
+  const [tests, setTests] = useState(BACKLOG_INICIAL);
+  const [view, setView] = useState("tabela");
+  const [modal, setModal] = useState(false);
+  const [draft, setDraft] = useState(EMPTY_TEST());
+  const [isNew, setIsNew] = useState(true);
+  const [search, setSearch] = useState("");
+  const [filterSt, setFilterSt] = useState("");
+
+  const kpis = useMemo(() => ({
+    total: tests.length,
+    p1: tests.filter(t => t.tier === "P1").length,
+  }), [tests]);
+
+  const openNew = () => {
+    setDraft(EMPTY_TEST());
+    setIsNew(true);
+    setModal(true);
+  };
+
+  return /*#__PURE__*/React.createElement("div", {
+    style: GS.wrap
+  }, /*#__PURE__*/React.createElement("div", {
+    style: GS.topbar
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "Poppins,sans-serif",
+      fontWeight: 700,
+      fontSize: 13,
+      color: "#fff"
+    }
+  }, "Betnacional — Agenda de Testes de Mídia"))), /*#__PURE__*/React.createElement("div", {
+    style: GS.page
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 18
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(2,1fr)",
+      gap: 10
+    }
+  }, [{
+    label: "Total de Testes",
+    value: kpis.total
+  }, {
+    label: "P1 (Prioritário)",
+    value: kpis.p1
+  }].map(k => /*#__PURE__*/React.createElement("div", {
+    key: k.label,
+    style: {
+      ...GS.card,
+      padding: "12px 14px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: GS.label
+  }, k.label), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Poppins,sans-serif",
+      fontSize: 22,
+      fontWeight: 700,
+      color: C.blue,
+      lineHeight: 1
+    }
+  }, k.value))), /*#__PURE__*/React.createElement("button", {
+    style: GS.btnBlue,
+    onClick: openNew
+  }, "+ Novo Teste")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      ...GS.card,
+      padding: "20px"
+    }
+  }, /*#__PURE__*/React.createElement("h2", {
+    style: {
+      fontSize: 18,
+      fontWeight: 700,
+      marginBottom: 12,
+      color: C.navy
+    }
+  }, "Bem-vindo à Agenda de Testes de Mídia"), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: 13,
+      lineHeight: 1.6,
+      color: C.textD,
+      marginBottom: 10
+    }
+  }, "Este é um espaço centralizado para o planejamento, execução e aprendizado dos testes de mídia digital da Betnacional. Aqui você encontra:"), /*#__PURE__*/React.createElement("ul", {
+    style: {
+      listStyle: "disc",
+      marginLeft: 20,
+      color: C.textD,
+      fontSize: 13,
+      lineHeight: 1.7
+    }
+  }, /*#__PURE__*/React.createElement("li", null, "Backlog estruturado com critérios de priorização (P1, P2, P3)"), /*#__PURE__*/React.createElement("li", null, "Scorecard de avaliação com 9 dimensões ponderadas"), /*#__PURE__*/React.createElement("li", null, "6 Gates de Validação para viabilidade"), /*#__PURE__*/React.createElement("li", null, "Rastreamento de status e hipóteses"), /*#__PURE__*/React.createElement("li", null, "Readouts e aprendizados dos testes concluídos")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 14,
+      padding: "10px 14px",
+      background: "#F0F6FF",
+      border: `1px solid ${C.lblue}`,
+      borderRadius: 4,
+      fontSize: 11.5,
+      color: C.navy
+    }
+  }, "💡 Clique em \"+ Novo Teste\" para criar um teste ou visualizar a lista completa com a view Tabela.")));
+  };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>
